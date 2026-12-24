@@ -13,6 +13,17 @@ from pathlib import Path
 # 段间限速在测试里必须为 0, 否则 18 段就要空转 18 秒
 os.environ.setdefault("ROUTE_THROTTLE_SECONDS", "0")
 
+# 单测必须能在"零配置"环境下跑起来(CI / 新 clone 都没有 .env):
+# AmapService.__init__ 与 get_settings() 会在 Key 为空时直接 ValueError。
+# 这里填的全是假值, 测试里所有外部 IO 都被 monkeypatch 掉, 不会真的发出去。
+for _k, _v in {
+    "AMAP_API_KEY": "test-amap-web-service-key",
+    "LLM_API_KEY": "sk-test-llm-key",
+    "UNSPLASH_ACCESS_KEY": "test-unsplash-access-key",
+    "UNSPLASH_SECRET_KEY": "test-unsplash-secret-key",
+}.items():
+    os.environ.setdefault(_k, _v)
+
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
