@@ -1,0 +1,3 @@
+# 测试依赖(CI 只跑 L0 单测, 不跑需要真实 Key 的 L2/L3)
+-r requirements.txt
+pytest>=8.0.0

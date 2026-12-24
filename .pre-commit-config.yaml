@@ -1,0 +1,31 @@
+# 提交前密钥扫描（pre-commit 只认仓库根）
+#
+# 首次启用：
+#   pip install pre-commit
+#   pre-commit install          # 写入 .git/hooks/pre-commit
+#
+# 为什么用 local hook + system gitleaks，而不是官方 remote hook：
+#   官方 hook 的 language 是 golang，pre-commit 会自己 go install —— 首次要拉
+#   整个模块图。本机已装 gitleaks 时，system hook 是即时的。
+#
+# 手动扫描：
+#   pre-commit run --all-files
+#   gitleaks dir . --no-banner --redact                     # 工作区
+#   gitleaks git --log-opts="--all" --no-banner --redact    # 全部历史
+#
+# 想换回官方 hook（自动装 gitleaks，CI 友好）：
+#   repos:
+#     - repo: https://github.com/gitleaks/gitleaks
+#       rev: v8.30.1
+#       hooks:
+#         - id: gitleaks
+
+repos:
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: gitleaks (secret scan, staged)
+        # --redact 让输出里不打印密钥明文；--staged 只扫本次要提交的内容
+        entry: gitleaks git --pre-commit --staged --no-banner --redact --verbose
+        language: system
+        pass_filenames: false

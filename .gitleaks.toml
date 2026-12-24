@@ -1,0 +1,30 @@
+# gitleaks 配置
+#
+# 原则：**不要给 *.env.example 加 allowlist**。
+# 这次事故的根因恰恰是「模板文件里填了真 key」；而占位符（sk-your-... /
+# your-amap-... / <32-hex>）熵足够低，默认规则不会误报。
+# 把模板也放进 allowlist，等于把最容易出事的地方放行了。
+
+title = "trip-planner"
+
+[extend]
+# 继承 gitleaks 官方规则集（AWS/GCP/Slack/私钥/通用高熵字符串等）
+useDefault = true
+
+[allowlist]
+description = "构建产物、依赖锁文件、示例占位符——不含真实凭据"
+paths = [
+  '''(^|/)node_modules/''',
+  '''(^|/)dist/''',
+  '''(^|/)package-lock\.json$''',
+  '''(^|/)uv\.lock$''',
+  '''(^|/)\.venv/''',
+]
+# 占位符形态（写进 .env.example / 文档里的假值）
+regexes = [
+  '''(?i)your[-_]?(amap|unsplash|modelscope|deepseek|api)''',
+  '''(?i)sk-your-''',
+  '''(?i)<[a-z0-9_-]+>''',
+  '''(?i)xxx+''',
+  '''(?i)changeme''',
+]
