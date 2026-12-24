@@ -253,6 +253,54 @@ git push --force-with-lease origin master
 在 object 缓存里可能仍可通过具体 hash 直接访问一段时间。彻底清除需删仓库重建（私有库可选）。
 本地备份 `/tmp/mypyproject-git-backup-*` 含旧历史（即旧凭据），确认无误后应 `shred` 删除。
 
+### 2025-xx-xx 拆分独立仓库 + 第 5 个真 bug（CI 零配置）
+
+**为什么拆**：monorepo 里 4 个 commit 有 3 个是 `.idea` 清理，作为简历项目展示价值为零；
+且和 `AI-town` / `policy-lens` / `price-comparer` 混在一起，链接点开看到一堆无关目录。
+
+**动作**：新建 `/Users/wbsdog/trip-planner`（58 文件 / 16,535 行 / 740K），
+单条 commit 起步 → **历史零泄露**。
+
+复制时排除：`node_modules`(286M)、`.env.local`×2、`__pycache__`、`dist`、`.pytest_cache`、`.DS_Store`。
+
+| 文件 | 说明 |
+| --- | --- |
+| `.gitignore` | 单仓库版：Python + Node + 凭据三段 |
+| `.gitleaks.toml` | title 改 `trip-planner`，规则不变（**仍不给 `.env.example` 放行**） |
+| `.pre-commit-config.yaml` | 同 monorepo 版，`pre-commit install` 已生效 |
+| `README.md` | 230 → 338 行：CI 徽章、207 例测试表、降级对照表、已知限制 |
+
+**第 5 个真 bug（这次是"CI 会红"的那种）**
+
+新仓库跑 `pytest -q` → **4 failed, 203 passed**，报 `ValueError: AMAP_API_KEY未配置`。
+
+根因：4 个 `test_weather` 用例直接构造 `AmapService()`，它读 `settings.amap_api_key`，
+为空即抛。本地有 `backend/.env.local` 真 Key 所以一直是 207 passed —— 典型的
+**测试对本地环境有隐式依赖**。CI 里没有 secret（也不该有），所以第一次 push 就会红。
+
+修法：`conftest.py` 在 `import app.*` **之前** `setdefault` 假值
+（`AMAP_API_KEY` / `LLM_API_KEY` / `UNSPLASH_ACCESS_KEY` / `UNSPLASH_SECRET_KEY`）。
+用 `setdefault` 而非直接赋值：真有真 Key 时不覆盖，但本地与 CI 走同一条代码路径。
+
+**三种环境验证，均 207 passed**：
+
+| 环境 | 结果 |
+| --- | --- |
+| 有 `.env.local` 真 Key | ✅ 207 passed in 0.66s |
+| 全新 clone（无任何 `.env`） | ✅ 207 passed in 0.65s |
+| `env -u AMAP_API_KEY -u LLM_API_KEY ...`（CI 等价） | ✅ 207 passed in 0.66s |
+
+**教训**：「测试离线」≠「测试不需要配置」，两者正交。**在干净环境跑一遍是一分钟成本、
+收益极高** —— CI 配置写对了不等于第一次 push 是绿的。
+
+**最终状态**：
+
+```
+8c9f1b6 fix(test): conftest 补齐假 Key, 让 207 例在零配置环境可跑
+6ac15bd feat: AI 旅行规划器 — 四层架构 + 207 个纯离线测试
+gitleaks git --log-opts="--all"  →  no leaks found
+```
+
 ## 验证命令（可复现）
 
 ## 验证命令（可复现）

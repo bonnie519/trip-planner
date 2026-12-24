@@ -572,6 +572,33 @@ plan_started → layer1_done → layer2_done → layer3_progress(×N) → feasib
 
 > 这段话的作用：**证明你知道自己不知道什么**。面试官最怕的是"什么都说好"的人。
 
+### Q21b 你的单测在本地绿，怎么保证 CI 上也是绿的？
+
+> 这题考的是"你有没有在干净环境里验证过"，大多数人没想过。
+
+**我的答案是：拿全新 clone 跑一遍。** 结果当场就红了——4 failed。
+
+错误是 `ValueError: AMAP_API_KEY未配置`。4 个 weather 用例直接构造 `AmapService()`，
+它读 `settings.amap_api_key`，为空即抛。我本地有 `backend/.env.local` 真 Key，
+所以一直是 207 passed——典型的**测试对本地环境有隐式依赖**。
+
+修法不是"在 CI 里加 secret"，而是让测试自己满足前置条件：
+
+```python
+# conftest.py, 在 import app.* 之前
+for k, v in {...}.items():
+    os.environ.setdefault(k, v)   # 全是假值, 测试内所有 IO 都被 monkeypatch
+```
+
+三种环境验证：有真 Key / 全新 clone / `env -u` 剔除全部变量，均 207 passed。
+
+**这个教训比 bug 本身值钱**：
+
+1. "测试离线" ≠ "测试不需要配置"，两者是正交的；
+2. **在干净环境跑一遍是一分钟成本、收益极高**——CI 配置写对了不等于第一次 push 是绿的；
+3. 反面教材是 `setdefault` 而不是 `os.environ[k] = v`——如果真有真 Key，不覆盖它，
+   但本地和 CI 走的是同一条代码路径。
+
 ---
 
 ## 6. 数字速查
